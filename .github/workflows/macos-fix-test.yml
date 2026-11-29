@@ -1,0 +1,39 @@
+name: macOS fix test
+
+on:
+  push:
+    branches:
+      - "test/fix-macos-core-mismatch-race"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-fix-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Verify macOS race fix
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Stress target tests
+        shell: bash
+        run: |
+          cargo test --locked --all-features --no-run
+          for run in $(seq 1 30); do
+            echo "Race test iteration: $run"
+            cargo test --locked --all-features \
+              -- config::tests::core_mismatch_flag --test-threads=8
+          done
+
+      - name: Run full tests
+        shell: bash
+        run: cargo test --locked --all-features
